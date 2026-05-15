@@ -12,7 +12,8 @@
   "keywords": ["java", "swing", "gradle", "jframe", "snippets"],
   "activationEvents": [
     "onLanguage:java",
-    "workspaceContains:build.gradle"
+    "workspaceContains:build.gradle",
+    "onCustomEditor:swing.jframeDesigner"
   ],
   "main": "./extension.js",
   "contributes": {
@@ -86,6 +87,16 @@
         }
       ]
     },
+    "customEditors": [
+      {
+        "viewType": "swing.jframeDesigner",
+        "displayName": "Swing Frame Designer",
+        "selector": [
+          { "filenamePattern": "*.java" }
+        ],
+        "priority": "option"
+      }
+    ],
     "keybindings": [
       {
         "command": "swing.run",

@@ -28,7 +28,9 @@ function start() {
       return;
     }
 
-    serverProcess = spawn('java', ['-jar', jarPath], {
+    // javaw on Windows: no console window + no taskbar entry for the launcher itself
+    const javaExe = process.platform === 'win32' ? 'javaw' : 'java';
+    serverProcess = spawn(javaExe, ['-jar', jarPath], {
       stdio: ['ignore', 'pipe', 'pipe'],
     });
 

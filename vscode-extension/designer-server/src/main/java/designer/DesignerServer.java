@@ -44,6 +44,7 @@ public class DesignerServer {
 
             designFrame = new JFrame("__swing_designer__");
             designFrame.setUndecorated(true);
+            designFrame.setType(Window.Type.UTILITY);   // hide from OS taskbar
             designFrame.setContentPane(canvas);
             designFrame.pack();
             designFrame.setLocation(-10000, 0);
