@@ -88,4 +88,4 @@ If you encounter any issues or have questions, please [open an issue](https://gi
 
 ---
 
-Made with ❤️ for Swing developers 
+Made with hate for Swing developers  :)
