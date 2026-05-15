@@ -1,0 +1,106 @@
+{
+  "name": "swing-toolkit",
+  "displayName": "Swing Toolkit",
+  "description": "Java Swing development tools — snippets, run commands, and project support",
+  "version": "0.1.0",
+  "publisher": "create-swing-app",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": ["Snippets", "Other"],
+  "keywords": ["java", "swing", "gradle", "jframe", "snippets"],
+  "activationEvents": [
+    "onLanguage:java",
+    "workspaceContains:build.gradle"
+  ],
+  "main": "./extension.js",
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "swing-toolkit",
+          "title": "Swing Toolkit",
+          "icon": "./media/swing-icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "swing-toolkit": [
+        {
+          "type": "webview",
+          "id": "swing.componentPanel",
+          "name": "Components"
+        }
+      ]
+    },
+    "snippets": [
+      {
+        "language": "java",
+        "path": "./snippets/java-swing.json"
+      }
+    ],
+    "commands": [
+      {
+        "command": "swing.run",
+        "title": "Run Project",
+        "category": "Swing",
+        "icon": "$(play)"
+      },
+      {
+        "command": "swing.build",
+        "title": "Build Project",
+        "category": "Swing",
+        "icon": "$(tools)"
+      },
+      {
+        "command": "swing.buildJar",
+        "title": "Build JAR",
+        "category": "Swing",
+        "icon": "$(package)"
+      },
+      {
+        "command": "swing.clean",
+        "title": "Clean",
+        "category": "Swing",
+        "icon": "$(trash)"
+      },
+      {
+        "command": "swing.openDesigner",
+        "title": "Open Visual Designer",
+        "category": "Swing",
+        "icon": "$(layout)"
+      }
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "swing.run",
+          "when": "resourceExtname == .java",
+          "group": "navigation"
+        },
+        {
+          "command": "swing.openDesigner",
+          "when": "swing.isWindowFile",
+          "group": "navigation"
+        }
+      ]
+    },
+    "keybindings": [
+      {
+        "command": "swing.run",
+        "key": "ctrl+f5",
+        "when": "resourceExtname == .java"
+      },
+      {
+        "command": "swing.build",
+        "key": "ctrl+shift+b",
+        "when": "resourceExtname == .java"
+      }
+    ]
+  },
+  "scripts": {
+    "install-ext": "node scripts/install.js",
+    "uninstall-ext": "node scripts/install.js --uninstall"
+  }
+}

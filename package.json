@@ -1,0 +1,18 @@
+{
+  "name": "create-swing-app",
+  "version": "0.1.0",
+  "description": "Scaffold a Java Swing project with Gradle in seconds",
+  "license": "MIT",
+  "main": "src/index.js",
+  "bin": {
+    "create-swing-app": "bin/index.js"
+  },
+  "keywords": ["java", "swing", "gradle", "cli", "scaffold"],
+  "engines": {
+    "node": ">=16"
+  },
+  "files": [
+    "bin",
+    "src"
+  ]
+}
