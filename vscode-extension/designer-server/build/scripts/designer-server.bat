@@ -70,7 +70,7 @@ goto fail
 :execute
 @rem Setup the command line
 
-set CLASSPATH=%APP_HOME%\lib\designer-server.jar;%APP_HOME%\lib\flatlaf-3.4.jar
+set CLASSPATH=%APP_HOME%\lib\designer-server.jar;%APP_HOME%\lib\flatlaf-3.4.jar;%APP_HOME%\lib\gson-2.10.1.jar
 
 
 @rem Execute designer-server

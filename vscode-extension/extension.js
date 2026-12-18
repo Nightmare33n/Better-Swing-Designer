@@ -44,7 +44,7 @@ function runGradleTask(task, terminalName) {
 
 // ── Swing window detection ────────────────────────────────────────────────────
 
-const SWING_WINDOW_RE = /extends\s+(JFrame|JDialog)\b|import\s+javax\.swing\.(JFrame|JDialog|\*)\s*;/;
+const SWING_WINDOW_RE = /extends\s+(JFrame|JDialog|JPanel)\b|import\s+javax\.swing/;
 
 function isSwingWindowFile(document) {
   if (!document || document.languageId !== 'java') return false;
@@ -61,6 +61,11 @@ function updateSwingContext(editor) {
 // ── Activation ────────────────────────────────────────────────────────────────
 
 function activate(context) {
+  // ── Output channel (shows in View > Output > "Swing Designer") ──
+  const out = vscode.window.createOutputChannel('Swing Designer');
+  context.subscriptions.push(out);
+  javaServer.setLogger(msg => { try { out.appendLine(msg); } catch (e) { /* channel disposed */ } });
+
   // ── Status bar run button ──
   const statusBar = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 100);
   statusBar.text    = '$(play) Run Swing';
@@ -85,7 +90,8 @@ function activate(context) {
   updateStatusBar(vscode.window.activeTextEditor);
 
   // ── Frame Editor Provider (NetBeans-style Source | Design tabs) ──
-  const { provider: frameEditorProvider, registration } = FrameEditorProvider.register(context);
+  const feLog = msg => { try { out.appendLine('[FrameEditor] ' + msg); } catch (e) {} };
+  const { provider: frameEditorProvider, registration } = FrameEditorProvider.register(context, feLog);
   context.subscriptions.push(registration);
 
   // ── Component panel sidebar ──
@@ -127,19 +133,20 @@ function activate(context) {
     vscode.commands.registerCommand('swing.clean', () =>
       runGradleTask('clean', 'Swing › Clean')
     ),
-    vscode.commands.registerCommand('swing.openDesigner', async () => {
+    vscode.commands.registerCommand('swing.openDesigner', () => {
       const activeEditor = vscode.window.activeTextEditor;
       if (!activeEditor || activeEditor.document.languageId !== 'java') {
         vscode.window.showWarningMessage('Swing Toolkit: Open a .java file first.');
         return;
       }
-      // Open the current file with our custom editor (replaces the editor tab)
-      await vscode.commands.executeCommand(
-        'vscode.openWith',
-        activeEditor.document.uri,
-        'swing.jframeDesigner',
-        vscode.ViewColumn.Active
+      const document = activeEditor.document;
+      const panel = vscode.window.createWebviewPanel(
+        'swingDesigner',
+        'Designer — ' + path.basename(document.uri.fsPath),
+        vscode.ViewColumn.Beside,
+        { enableScripts: true, retainContextWhenHidden: true, localResourceRoots: [] }
       );
+      frameEditorProvider.attachPanel(panel, document);
     })
   );
 }

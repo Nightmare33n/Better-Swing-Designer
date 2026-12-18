@@ -27,6 +27,7 @@ const SNIPPETS = {
   jcombo:       'String[] ${1:items} = { "${2:Option 1}", "${3:Option 2}" };\nJComboBox<String> ${4:combo} = new JComboBox<>(${1:items});\n${4:combo}.addActionListener(e -> {\n\tString selected = (String) ${4:combo}.getSelectedItem();\n\t$0\n});',
   jlist:        'DefaultListModel<String> ${1:model} = new DefaultListModel<>();\n${1:model}.addElement("${2:Item 1}");\nJList<String> ${3:list} = new JList<>(${1:model});\nJScrollPane ${3:list}Scroll = new JScrollPane(${3:list});\n$0',
   jtable:       'String[] ${1:cols} = { "${2:Col 1}", "${3:Col 2}" };\nObject[][] ${4:data} = { { "${5:A}", "${6:B}" } };\nJTable ${7:table} = new JTable(${4:data}, ${1:cols});\n${7:table}.setFillsViewportHeight(true);\nJScrollPane ${7:table}Scroll = new JScrollPane(${7:table});\n$0',
+  jprogressbar: 'JProgressBar ${1:progress} = new JProgressBar(${2:0}, ${3:100});\n${1:progress}.setValue(${4:0});\n${1:progress}.setStringPainted(true);\n$0',
 
   jframe:       'JFrame ${1:frame} = new JFrame("${2:Title}");\n${1:frame}.setSize(${3:800}, ${4:600});\n${1:frame}.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);\n${1:frame}.setLocationRelativeTo(null);\n${1:frame}.setVisible(true);\n$0',
   jdialog:      'JDialog ${1:dialog} = new JDialog(${2:parentFrame}, "${3:Dialog Title}", true);\n${1:dialog}.setSize(${4:400}, ${5:300});\n${1:dialog}.setLocationRelativeTo(${2:parentFrame});\n${1:dialog}.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);\n$0\n${1:dialog}.setVisible(true);',
@@ -86,6 +87,12 @@ const CATEGORIES = [
     ]
   },
   {
+    id: 'display', label: 'Display',
+    items: [
+      { key: 'jprogressbar', label: 'JProgressBar' },
+    ]
+  },
+  {
     id: 'windows', label: 'Windows & Dialogs',
     items: [
       { key: 'jframe',    label: 'JFrame' },
@@ -127,7 +134,8 @@ const DESIGNER_TYPE = {
   jcombo:     'JComboBox',
   jlist:      'JList',
   jtable:     'JTable',
-  jpanel:     'JPanel',
+  jpanel:        'JPanel',
+  jprogressbar:  'JProgressBar',
 };
 
 // ── SVG icons ─────────────────────────────────────────────────────────────────
@@ -168,7 +176,8 @@ const ICONS = {
   swingworker: `<circle cx="12" cy="12" r="8" stroke-width="1.8" stroke-dasharray="5 3"/><polyline points="16,9 20,12 17,15" stroke-width="1.8" stroke-linejoin="round"/>`,
   jtimer:      `<circle cx="12" cy="13" r="8" stroke-width="1.8"/><line x1="12" y1="13" x2="12" y2="8.5" stroke-width="2" stroke-linecap="round"/><line x1="12" y1="13" x2="15.5" y2="15" stroke-width="2" stroke-linecap="round"/><line x1="9" y1="3" x2="15" y2="3" stroke-width="2" stroke-linecap="round"/>`,
   invokelater: `<polyline points="5,8 12,15 19,8" stroke-width="2" stroke-linejoin="round"/><line x1="12" y1="4" x2="12" y2="15" stroke-width="2" stroke-linecap="round"/><line x1="5" y1="20" x2="19" y2="20" stroke-width="2" stroke-linecap="round"/>`,
-  paintcomp:   `<path d="M4 20 L16 6 L19 9 L7 22 Z" stroke-width="1.8" stroke-linejoin="round"/><circle cx="19" cy="17" r="3" stroke-width="1.8"/>`,
+  paintcomp:    `<path d="M4 20 L16 6 L19 9 L7 22 Z" stroke-width="1.8" stroke-linejoin="round"/><circle cx="19" cy="17" r="3" stroke-width="1.8"/>`,
+  jprogressbar: `<rect x="2" y="9" width="20" height="6" rx="3" stroke-width="1.8"/><rect x="2" y="9" width="13" height="6" rx="3" fill="currentColor" stroke="none" opacity="0.5"/>`,
 };
 
 function icon(key) {

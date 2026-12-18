@@ -82,8 +82,34 @@
         },
         {
           "command": "swing.openDesigner",
-          "when": "swing.isWindowFile",
+          "when": "resourceExtname == .java",
           "group": "navigation"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "swing.openDesigner",
+          "when": "resourceExtname == .java",
+          "group": "swing@1"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "swing.run",
+          "when": "resourceExtname == .java"
+        },
+        {
+          "command": "swing.openDesigner",
+          "when": "resourceExtname == .java"
+        },
+        {
+          "command": "swing.build"
+        },
+        {
+          "command": "swing.buildJar"
+        },
+        {
+          "command": "swing.clean"
         }
       ]
     },

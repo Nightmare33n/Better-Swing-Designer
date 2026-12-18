@@ -1,15 +1,17 @@
 package designer;
 
 import com.formdev.flatlaf.FlatDarkLaf;
+import com.google.gson.*;
 import com.sun.net.httpserver.*;
 
 import javax.swing.*;
-import javax.swing.border.LineBorder;
+import javax.swing.border.*;
 import java.awt.*;
 import java.awt.image.BufferedImage;
 import javax.imageio.ImageIO;
 import java.io.*;
 import java.net.*;
+import java.nio.file.*;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.*;
@@ -44,7 +46,7 @@ public class DesignerServer {
 
             designFrame = new JFrame("__swing_designer__");
             designFrame.setUndecorated(true);
-            designFrame.setType(Window.Type.UTILITY);   // hide from OS taskbar
+            designFrame.setType(Window.Type.UTILITY);
             designFrame.setContentPane(canvas);
             designFrame.pack();
             designFrame.setLocation(-10000, 0);
@@ -79,6 +81,9 @@ public class DesignerServer {
                 case "/state":    handleState(ex);    break;
                 case "/command":  handleCommand(ex);  break;
                 case "/generate": handleGenerate(ex); break;
+                case "/save":     handleSave(ex);     break;
+                case "/load":     handleLoad(ex);     break;
+                case "/restore":  handleRestore(ex);  break;
                 default:          sendText(ex, 404, "Not found");
             }
         } catch (Exception e) {
@@ -141,8 +146,114 @@ public class DesignerServer {
         sendJson(ex, 200, "{\"code\":" + jsonStr(code) + "}");
     }
 
-    // ── Commands ──────────────────────────────────────────────────────────────
+    // ── /save  →  persist state to .swing.json ────────────────────────────────
+    private void handleSave(HttpExchange ex) throws Exception {
+        String query = ex.getRequestURI().getQuery();
+        Map<String, String> params = parseForm(query != null ? query : "");
+        String filePath = params.get("file");
+        if (filePath == null || filePath.isEmpty()) {
+            sendText(ex, 400, "Missing file param"); return;
+        }
+        Files.writeString(Paths.get(filePath), buildStateJson());
+        sendJson(ex, 200, "{\"ok\":true}");
+    }
 
+    // ── /load  ←  restore state from .swing.json ─────────────────────────────
+    private void handleLoad(HttpExchange ex) throws Exception {
+        String query = ex.getRequestURI().getQuery();
+        Map<String, String> params = parseForm(query != null ? query : "");
+        String filePath = params.get("file");
+        if (filePath == null || filePath.isEmpty()) {
+            sendJson(ex, 200, buildStateJson()); return;
+        }
+        Path path = Paths.get(filePath);
+        if (!Files.exists(path)) {
+            sendJson(ex, 200, buildStateJson()); return;
+        }
+        loadFromJson(Files.readString(path));
+        sendJson(ex, 200, buildStateJson());
+    }
+
+    // ── /restore  ←  JSON body (undo/redo) ───────────────────────────────────
+    private void handleRestore(HttpExchange ex) throws Exception {
+        String body = new String(ex.getRequestBody().readAllBytes(), "UTF-8");
+        if (!body.isEmpty()) loadFromJson(body);
+        sendJson(ex, 200, buildStateJson());
+    }
+
+    // ── Shared state loader ───────────────────────────────────────────────────
+    private void loadFromJson(String json) throws Exception {
+        JsonObject root = JsonParser.parseString(json).getAsJsonObject();
+
+        // Resize canvas
+        if (root.has("canvas")) {
+            JsonObject cv = root.getAsJsonObject("canvas");
+            canvasW = cv.get("w").getAsInt();
+            canvasH = cv.get("h").getAsInt();
+            final int fw = canvasW, fh = canvasH;
+            SwingUtilities.invokeAndWait(() -> {
+                canvas.setSize(fw, fh);
+                canvas.setPreferredSize(new Dimension(fw, fh));
+                designFrame.pack();
+            });
+        }
+
+        // Remove all existing components
+        final java.util.List<JComponent> toRemove = new ArrayList<>();
+        for (CompInfo info : components.values()) toRemove.add(info.comp);
+        components.clear();
+        if (!toRemove.isEmpty()) {
+            SwingUtilities.invokeAndWait(() -> {
+                for (JComponent c : toRemove) canvas.remove(c);
+                canvas.repaint();
+            });
+        }
+
+        // Re-add from JSON
+        if (root.has("components")) {
+            JsonArray arr = root.getAsJsonArray("components");
+            int maxId = idSeq.get();
+            for (JsonElement el : arr) {
+                JsonObject obj = el.getAsJsonObject();
+                CompInfo info = new CompInfo();
+                info.id   = obj.get("id").getAsString();
+                info.type = obj.get("type").getAsString();
+                info.x    = obj.get("x").getAsInt();
+                info.y    = obj.get("y").getAsInt();
+                info.w    = obj.get("w").getAsInt();
+                info.h    = obj.get("h").getAsInt();
+                if (obj.has("props")) {
+                    for (Map.Entry<String, JsonElement> e : obj.getAsJsonObject("props").entrySet()) {
+                        info.props.put(e.getKey(), e.getValue().getAsString());
+                    }
+                }
+                try {
+                    int num = Integer.parseInt(info.id.substring(1));
+                    maxId = Math.max(maxId, num + 1);
+                } catch (Exception ignored) {}
+
+                // Create component using a temp to avoid overwriting saved props
+                CompInfo buildInfo = new CompInfo();
+                buildInfo.id = info.id; buildInfo.type = info.type;
+                buildInfo.x  = info.x;  buildInfo.y    = info.y;
+                final CompInfo fInfo = info;
+                SwingUtilities.invokeAndWait(() -> {
+                    JComponent comp = makeComponent(fInfo.type, buildInfo);
+                    comp.setBounds(fInfo.x, fInfo.y, fInfo.w, fInfo.h);
+                    fInfo.comp = comp;
+                    for (Map.Entry<String, String> e : fInfo.props.entrySet()) {
+                        applyProp(fInfo, e.getKey(), e.getValue());
+                    }
+                    canvas.add(comp);
+                    canvas.repaint();
+                });
+                components.put(info.id, info);
+            }
+            idSeq.set(maxId);
+        }
+    }
+
+    // ── Commands ──────────────────────────────────────────────────────────────
     private void doAdd(Map<String, String> p) throws Exception {
         String type = p.getOrDefault("type", "JButton");
         int x = parseI(p, "x", 50);
@@ -197,7 +308,7 @@ public class DesignerServer {
         if (key == null) return;
         info.props.put(key, value);
         SwingUtilities.invokeAndWait(() -> {
-            applyProp(info.comp, key, value);
+            applyProp(info, key, value);
             canvas.repaint();
         });
     }
@@ -280,8 +391,8 @@ public class DesignerServer {
             case "JSlider": {
                 JSlider c = new JSlider(0, 100, 50);
                 c.setBounds(info.x, info.y, 160, 36);
-                info.props.put("min", "0");
-                info.props.put("max", "100");
+                info.props.put("min",   "0");
+                info.props.put("max",   "100");
                 info.props.put("value", "50");
                 return c;
             }
@@ -322,6 +433,8 @@ public class DesignerServer {
                 c.setStringPainted(true);
                 c.setBounds(info.x, info.y, 180, 24);
                 info.props.put("value", "40");
+                info.props.put("min",   "0");
+                info.props.put("max",   "100");
                 return c;
             }
             default: {
@@ -333,71 +446,112 @@ public class DesignerServer {
     }
 
     // ── Property application ──────────────────────────────────────────────────
-    private void applyProp(JComponent comp, String key, String value) {
+    private void applyProp(CompInfo info, String key, String value) {
+        JComponent comp = info.comp;
+        // For scroll-wrapped components, some props target the inner component
+        JComponent inner = (comp instanceof JScrollPane)
+            ? (JComponent) ((JScrollPane) comp).getViewport().getView()
+            : comp;
         try {
             switch (key) {
                 case "text":
-                    if (comp instanceof AbstractButton) ((AbstractButton) comp).setText(value);
-                    else if (comp instanceof JLabel)    ((JLabel) comp).setText(value);
-                    else if (comp instanceof JTextField)((JTextField) comp).setText(value);
-                    else if (comp instanceof JTextArea) ((JTextArea) comp).setText(value);
+                    if (inner instanceof AbstractButton) ((AbstractButton) inner).setText(value);
+                    else if (inner instanceof JLabel)     ((JLabel) inner).setText(value);
+                    else if (inner instanceof JTextField) ((JTextField) inner).setText(value);
+                    else if (inner instanceof JTextArea)  ((JTextArea) inner).setText(value);
                     break;
                 case "selected":
-                    if (comp instanceof AbstractButton) ((AbstractButton) comp).setSelected(Boolean.parseBoolean(value));
+                    if (inner instanceof AbstractButton) ((AbstractButton) inner).setSelected(Boolean.parseBoolean(value));
                     break;
                 case "enabled":
                     comp.setEnabled(Boolean.parseBoolean(value));
+                    inner.setEnabled(Boolean.parseBoolean(value));
                     break;
                 case "editable":
-                    if (comp instanceof JTextField) ((JTextField) comp).setEditable(Boolean.parseBoolean(value));
-                    if (comp instanceof JTextArea)  ((JTextArea)  comp).setEditable(Boolean.parseBoolean(value));
+                    if (inner instanceof JTextField) ((JTextField) inner).setEditable(Boolean.parseBoolean(value));
+                    if (inner instanceof JTextArea)  ((JTextArea)  inner).setEditable(Boolean.parseBoolean(value));
                     break;
                 case "lineWrap":
-                    if (comp instanceof JTextArea) ((JTextArea) comp).setLineWrap(Boolean.parseBoolean(value));
+                    if (inner instanceof JTextArea) ((JTextArea) inner).setLineWrap(Boolean.parseBoolean(value));
                     break;
                 case "toolTipText":
                     comp.setToolTipText(value.isEmpty() ? null : value);
                     break;
                 case "background":
-                    if (!value.isEmpty()) comp.setBackground(Color.decode(value));
+                    if (!value.isEmpty()) { comp.setBackground(Color.decode(value)); inner.setBackground(Color.decode(value)); }
                     break;
                 case "foreground":
-                    if (!value.isEmpty()) comp.setForeground(Color.decode(value));
+                    if (!value.isEmpty()) { comp.setForeground(Color.decode(value)); inner.setForeground(Color.decode(value)); }
                     break;
                 case "items":
-                    if (comp instanceof JComboBox) {
+                    if (inner instanceof JComboBox) {
                         @SuppressWarnings("unchecked")
-                        JComboBox<String> cb = (JComboBox<String>) comp;
+                        JComboBox<String> cb = (JComboBox<String>) inner;
                         cb.removeAllItems();
                         for (String item : value.split("\n")) {
                             String t = item.trim();
                             if (!t.isEmpty()) cb.addItem(t);
                         }
+                    } else if (inner instanceof JList) {
+                        @SuppressWarnings("unchecked")
+                        JList<String> lst = (JList<String>) inner;
+                        DefaultListModel<String> model = new DefaultListModel<>();
+                        for (String item : value.split("\n")) {
+                            String t = item.trim();
+                            if (!t.isEmpty()) model.addElement(t);
+                        }
+                        lst.setModel(model);
                     }
                     break;
                 case "min":
-                    if (comp instanceof JSlider) ((JSlider) comp).setMinimum(Integer.parseInt(value));
+                    if (inner instanceof JSlider)      ((JSlider)      inner).setMinimum(Integer.parseInt(value));
+                    if (inner instanceof JProgressBar) ((JProgressBar) inner).setMinimum(Integer.parseInt(value));
                     break;
                 case "max":
-                    if (comp instanceof JSlider) ((JSlider) comp).setMaximum(Integer.parseInt(value));
+                    if (inner instanceof JSlider)      ((JSlider)      inner).setMaximum(Integer.parseInt(value));
+                    if (inner instanceof JProgressBar) ((JProgressBar) inner).setMaximum(Integer.parseInt(value));
                     break;
                 case "value":
-                    if (comp instanceof JSlider)      ((JSlider)      comp).setValue(Integer.parseInt(value));
-                    if (comp instanceof JProgressBar) ((JProgressBar) comp).setValue(Integer.parseInt(value));
+                    if (inner instanceof JSlider)      ((JSlider)      inner).setValue(Integer.parseInt(value));
+                    if (inner instanceof JProgressBar) ((JProgressBar) inner).setValue(Integer.parseInt(value));
                     break;
-                case "font_size": {
-                    Font f = comp.getFont();
-                    comp.setFont(f.deriveFont((float) Integer.parseInt(value)));
+                case "fontFamily":
+                case "fontSize":
+                case "fontBold":
+                case "fontItalic": {
+                    Font cur = inner.getFont();
+                    String family = info.props.getOrDefault("fontFamily", cur.getFamily());
+                    int size;
+                    try { size = Integer.parseInt(info.props.getOrDefault("fontSize", String.valueOf(cur.getSize()))); }
+                    catch (Exception e) { size = cur.getSize(); }
+                    boolean bold   = "true".equals(info.props.getOrDefault("fontBold",   "false"));
+                    boolean italic = "true".equals(info.props.getOrDefault("fontItalic", "false"));
+                    int style = (bold ? Font.BOLD : 0) | (italic ? Font.ITALIC : 0);
+                    Font font = new Font(family, style == 0 ? Font.PLAIN : style, size);
+                    inner.setFont(font);
                     break;
                 }
-                case "font_bold": {
-                    Font f = comp.getFont();
-                    int style = Boolean.parseBoolean(value)
-                        ? (f.getStyle() | Font.BOLD)
-                        : (f.getStyle() & ~Font.BOLD);
-                    comp.setFont(f.deriveFont(style));
+                case "border": {
+                    Border b;
+                    String title = info.props.getOrDefault("borderTitle", "");
+                    switch (value) {
+                        case "line":           b = BorderFactory.createLineBorder(Color.GRAY);                      break;
+                        case "etched-raised":  b = BorderFactory.createEtchedBorder(EtchedBorder.RAISED);           break;
+                        case "etched-lowered": b = BorderFactory.createEtchedBorder(EtchedBorder.LOWERED);          break;
+                        case "raised-bevel":   b = BorderFactory.createRaisedBevelBorder();                         break;
+                        case "lowered-bevel":  b = BorderFactory.createLoweredBevelBorder();                        break;
+                        case "titled":         b = BorderFactory.createTitledBorder(title);                         break;
+                        default:               b = null;
+                    }
+                    comp.setBorder(b);
                     break;
                 }
+                case "borderTitle":
+                    if ("titled".equals(info.props.getOrDefault("border", ""))) {
+                        comp.setBorder(BorderFactory.createTitledBorder(value));
+                    }
+                    break;
+                // varName has no visual effect — stored in props only
             }
         } catch (Exception ignored) {}
         comp.revalidate();
